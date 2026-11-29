@@ -1,0 +1,27 @@
+# Publica um Release a partir de uma branch "upload/X.Y.Z" contendo a pasta release/
+# (instalador .exe, .sha256 e notes.md). Depois apaga a branch para manter o repositório leve.
+name: Publicar versão
+on:
+  push:
+    branches: ['upload/**']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="${GITHUB_REF_NAME#upload/}"
+          ls -la release/
+          gh release delete "v$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$V" release/*.exe release/*.sha256 \
+            --target main --title "RGBUILDER v$V" --notes-file release/notes.md --latest
+      - name: Apagar branch temporária
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git push origin --delete "$GITHUB_REF_NAME" || true
